@@ -33,8 +33,12 @@ SCORES_DICT_NAME = "ghostroom-scores"
 # Populated at build time by `run_function(_prefetch_model)` below, then
 # mounted read-write at runtime so every container sees the same weights
 # without re-downloading.
+#
+# We keep the legacy name so existing volume contents (the pre-pulled
+# qwen2.5:7b weights, ~5 GB) carry over across the openclaw→ghostroom
+# rename and skip a full re-download on the next deploy.
 OLLAMA_VOL = modal.Volume.from_name(
-    "ghostroom-ollama-models", create_if_missing=True
+    "openclaw-ollama-models", create_if_missing=True
 )
 
 
@@ -208,6 +212,122 @@ def run_team_desktop(
         end = time.time() + duration_s
         while time.time() < end:
             time.sleep(10)
+
+
+@app.local_entrypoint()
+def launch(
+    duration_min: int = 240,
+    teams_file: str = "teams.txt",
+    url_output: str = "urls.txt",
+) -> None:
+    """Spawn containers, save URLs to disk, and exit.
+
+    This is the resilient flavor for flaky-network scenarios (buses,
+    events without great wifi): it does NOT start a scoreboard loop,
+    so a dropped connection after URL handoff doesn't matter — the
+    containers keep running on Modal for the full `duration_min`.
+    Pair with `modal run --detach modal_app.py::launch ...`.
+    """
+    import pathlib
+    import time
+
+    from rich.console import Console
+    from rich.table import Table
+
+    teams_path = pathlib.Path(teams_file)
+    if not teams_path.exists():
+        raise SystemExit(f"teams file not found: {teams_file}")
+    teams = [ln.strip() for ln in teams_path.read_text().splitlines() if ln.strip()]
+    if not teams:
+        raise SystemExit(f"teams file {teams_file} is empty")
+    if len(teams) > 20:
+        raise SystemExit(f"{len(teams)} teams > 20 (max_containers limit)")
+
+    duration_s = duration_min * 60
+    console = Console()
+    console.rule(
+        f"[bold]ghostroom launch[/]  —  {len(teams)} teams  —  {duration_min} min"
+    )
+
+    q = modal.Queue.from_name(URL_QUEUE_NAME, create_if_missing=True)
+    scores = modal.Dict.from_name(SCORES_DICT_NAME, create_if_missing=True)
+    for t in teams:
+        scores[t] = {
+            "phase1": None,
+            "phase2": None,
+            "phase3": None,
+            "wrong": 0,
+            "last_event": None,
+        }
+
+    # Drain stale URLs from any previous runs.
+    drained = 0
+    while True:
+        try:
+            msg = q.get(block=False)
+            if msg is None:
+                break
+            drained += 1
+        except Exception:
+            break
+    if drained:
+        console.print(f"[dim]drained {drained} stale URLs from queue[/]")
+
+    console.print(f"[dim]spawning {len(teams)} containers (detached)...[/]")
+    for t in teams:
+        run_team_desktop.spawn(t, duration_s, URL_QUEUE_NAME)
+
+    urls_path = pathlib.Path(url_output)
+    urls_path.write_text("# ghostroom URLs — team\turl\n")
+
+    urls: dict[str, dict[str, str]] = {}
+    deadline = time.time() + 15 * 60  # 15 min grace for 20 containers
+    while len(urls) < len(teams):
+        if time.time() > deadline:
+            console.print(
+                f"[yellow]only got {len(urls)}/{len(teams)} URLs before 15-min timeout — "
+                f"remaining containers are still starting[/]"
+            )
+            break
+        try:
+            msg = q.get(timeout=30)
+        except Exception as exc:
+            console.print(f"[dim](queue read hiccup: {exc})[/]")
+            time.sleep(5)
+            continue
+        if msg is None:
+            continue
+        urls[msg["team"]] = msg
+        # Append to urls.txt immediately so partial progress survives a crash.
+        with urls_path.open("a") as fh:
+            fh.write(f"{msg['team']}\t{msg['url']}\n")
+        console.print(f"[green]READY[/] {msg['team']:>10} -> {msg['url']}")
+
+    # Pretty table to stdout.
+    console.print()
+    tbl = Table(
+        title=f"ghostroom — {len(urls)}/{len(teams)} containers ready",
+        show_lines=True,
+    )
+    tbl.add_column("team", style="bold cyan", no_wrap=True)
+    tbl.add_column("noVNC URL (click to connect)")
+    for t in teams:
+        u = urls.get(t, {}).get("url", "[red]NOT READY[/]")
+        tbl.add_row(t, u)
+    console.print(tbl)
+
+    console.print()
+    console.print(
+        f"[bold green]URLs saved to:[/] [cyan]{urls_path.resolve()}[/]"
+    )
+    console.print(
+        f"[bold yellow]Kill switch:[/]   [cyan]modal app stop {APP_NAME}[/]"
+    )
+    console.print(
+        f"[bold]Containers run for [cyan]{duration_min} minutes[/] and will keep "
+        f"running even if you close this terminal.[/]"
+    )
+    console.print()
 
 
 @app.local_entrypoint()
