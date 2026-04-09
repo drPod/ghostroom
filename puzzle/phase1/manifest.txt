@@ -1,0 +1,9 @@
+Phase 1: "The Captain"
+
+Files to read (in order):
+  /root/puzzle/phase1/hint.md
+  /root/puzzle/phase1/crew/roster.txt
+  /root/puzzle/phase1/logs/ship_log.txt
+
+Combine them. The answer is a single lowercase word.
+Submit: unlock 1 <answer>

@@ -1,0 +1,3 @@
+The book you want is on shelf B3. It is the ONLY entry on that shelf
+marked with an asterisk (*). Cross-reference its ID in catalog.csv to
+find the AUTHOR. The answer is the author's FIRST NAME, lowercase.

@@ -1,0 +1,5 @@
+# Shelf B3 — physical inventory
+  002  Silver Foxes
+  004  Glass Flowers
+* 005  Iron Harvest
+  007  Low Harbor

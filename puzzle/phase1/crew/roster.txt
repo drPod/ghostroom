@@ -1,0 +1,11 @@
+# Crew Roster
+Ship       | Role      | Name
+-----------|-----------|-------------------
+Aurora     | Captain   | Mira Takahashi
+Aurora     | Cook      | Paulo Reyes
+Vanguard   | Captain   | Edwin Castellanos
+Vanguard   | Medic     | Lena Okafor
+Halcyon    | Captain   | Rosa Delgado
+Halcyon    | Gunner    | Tomas Brandt
+Meridian   | Captain   | Yusuf Haddad
+Meridian   | Navigator | Ines Varga

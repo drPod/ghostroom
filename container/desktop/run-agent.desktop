@@ -1,0 +1,10 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=RUN AGENT
+Comment=Launch OpenClaw to attempt the puzzle with your SKILL.md
+Exec=/container/run_agent.sh
+Icon=applications-science
+Terminal=false
+StartupNotify=true
+Categories=Development;

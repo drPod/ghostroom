@@ -1,0 +1,1 @@
+Don't write any Modal code before referencing modal.md

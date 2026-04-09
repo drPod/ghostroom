@@ -1,0 +1,5 @@
+# Departure Log (Port of Ventris)
+2024-02-02  Meridian   bound for Calder Bay
+2024-03-14  Halcyon    bound for Northreach
+2024-03-29  Aurora     bound for Thornkeep
+2024-04-11  Vanguard   bound for Greyhollow
